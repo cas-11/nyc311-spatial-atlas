@@ -1,0 +1,12 @@
+{
+  "boroughs": {
+    "url": "https://data.cityofnewyork.us/resource/gthc-hcne.geojson",
+    "sha256": "be770a4463b68c2bacc0b0443380fe77936be0fb9c1835b5e9de53ff21effc34",
+    "rows": 5
+  },
+  "flatiron": {
+    "url": "https://data.cityofnewyork.us/resource/5zhs-2jue.geojson?%24select=the_geom%2Cdoitt_id%2Cheight_roof%2Cfeature_code&%24where=within_box%28the_geom%2C40.7425%2C-73.9920%2C40.7395%2C-73.9870%29+AND+feature_code+%3D+2100&%24order=doitt_id&%24limit=2000",
+    "sha256": "9178169b0736bdd7af1c65a40bbe8df6a28e2b99fdea099277b3d92a45707317",
+    "rows": 101
+  }
+}

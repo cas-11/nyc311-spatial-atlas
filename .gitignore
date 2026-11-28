@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+.env*
+data/raw/
+data/processed/
+data/supplemental/key_check.json
+data/supplemental/official_metadata.json
+paper/
+*.aux

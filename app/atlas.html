@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#102b32">
+  <link rel="icon" href="data:,">
+  <title>纽约市 311 · 公共服务空间图集</title>
+  <link rel="stylesheet" href="atlas.css">
+  <script defer src="metrics.js"></script>
+  <script defer src="atlas-scene.js"></script>
+  <script defer src="atlas.js"></script>
+</head>
+<body>
+  <a class="skip" href="#scene">跳至空间沙盘</a>
+  <header class="masthead">
+    <div class="mast-inner">
+      <div class="brand"><b>311</b><span>公共服务空间图集</span></div>
+      <nav class="topnav" aria-label="工作区"><a href="#scene" aria-current="page">空间沙盘</a><a id="atlasLegacy" href="index.html">统计观察台 <span aria-hidden="true">↗</span></a></nav>
+    </div>
+  </header>
+  <main>
+    <section class="overview" aria-labelledby="main-title">
+      <div class="heading">
+        <h1 id="main-title">纽约市服务诉求分布</h1>
+        <p id="atlasRange">2025 年 8 月 21–26 日 · 311 历史快照</p>
+      </div>
+      <div id="atlasMetrics" aria-label="当前数据覆盖"></div>
+    </section>
+
+    <section class="filters" aria-label="筛选条件">
+      <input type="checkbox" id="revealFilters" class="visually-hidden">
+      <label for="revealFilters" class="filter-toggle">筛选日期、行政区与类别 <span aria-hidden="true">⌄</span></label>
+      <div class="filter-fields">
+        <label>开始日期<input id="atlasStart" type="date"></label>
+        <label>结束日期<input id="atlasEnd" type="date"></label>
+        <label>行政区<select id="atlasBorough"><option value="">全部行政区</option></select></label>
+        <label>诉求类别<select id="atlasType"><option value="">全部类别</option></select></label>
+        <button id="atlasReset" class="quiet" type="button">重置筛选</button>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <div class="map-column">
+        <section id="scene" class="map-card" aria-labelledby="atlasTitle">
+          <header class="map-head">
+            <div class="map-heading"><span class="map-mark" aria-hidden="true"></span><h2 id="atlasTitle">诉求空间分布</h2></div>
+            <div class="view-switch" role="group" aria-label="观察视角">
+              <button id="atlas3d" type="button" aria-pressed="true">3D 沙盘</button>
+              <button id="atlas2d" type="button" aria-pressed="false">2D 俯视</button>
+            </div>
+          </header>
+        <section class="timeline-card" aria-labelledby="time-title">
+          <div class="section-head"><h2 id="time-title">观测日期</h2><button id="atlasPlay" type="button" aria-pressed="false">逐日播放</button></div>
+          <div id="atlasTimeline" role="group" aria-label="选择观测日期"></div>
+        </section>
+          <div class="map-frame">
+            <canvas id="atlasCanvas" tabindex="0" aria-label="纽约市 311 诉求网格沙盘" aria-describedby="map-help">可使用下方网格索引或网格排行选择分析区域。</canvas>
+          </div>
+          <div class="map-tools">
+            <div class="camera-tools" role="group" aria-label="调整相机">
+              <button id="atlasZoomIn" type="button" title="放大" aria-label="放大">＋</button>
+              <button id="atlasZoomOut" type="button" title="缩小" aria-label="缩小">−</button>
+              <button id="atlasRotate" type="button" title="旋转视角" aria-label="旋转视角">↻</button>
+              <button id="atlasHome" type="button">全市视角</button>
+            </div>
+            <button id="atlasBuildings" type="button" aria-pressed="false">建筑参照</button>
+          </div>
+          <div class="map-key"><div id="atlasLegend"></div><p id="map-help">点选网格查看证据 · 拖动旋转 · Shift 拖动平移 · 滚轮缩放</p></div>
+        </section>
+
+
+        <section class="query-card" aria-labelledby="question-title">
+          <div class="section-head"><h2 id="question-title">空间追问</h2><span class="section-note">本地规则查询</span></div>
+          <form id="atlasAsk">
+            <label for="atlasQuestion" class="visually-hidden">输入空间分析问题</label>
+            <input id="atlasQuestion" type="text" autocomplete="off" placeholder="哪些区域最近出现了明显的异常？">
+            <button class="primary" type="submit">查询</button>
+          </form>
+          <button id="atlasQueryButton" type="button" class="question-example">查看分区异常 <span aria-hidden="true">↗</span></button>
+          <div id="atlasAnswer" aria-live="polite"></div>
+        </section>
+      </div>
+      <aside class="evidence-column" aria-label="与地图联动的统计证据">
+        <section class="ranking" aria-labelledby="rank-title">
+          <div class="section-head"><h2 id="rank-title">网格排行</h2><span class="section-note">登记件数</span></div>
+          <p id="atlasStatus" role="status" aria-live="polite">正在加载本地数据…</p>
+          <div id="atlasRank"></div>
+          <label class="grid-picker" for="atlasTable">网格索引<select id="atlasTable"><option value="">选择网格</option></select></label>
+        </section>
+        <section class="detail-card" aria-labelledby="detail-title">
+          <div class="section-head"><h2 id="detail-title">切片证据</h2></div>
+          <div id="atlasDetail"></div>
+        </section>
+      </aside>
+    </div>
+
+    <details class="sources">
+      <summary>数据来源与空间口径</summary>
+      <p>网格按记录中的位置坐标汇总 311 历史诉求，边长约 2 公里。缺少可用坐标的记录保留在筛选总数中。行政区筛选依据记录自带的标签。</p>
+      <p>五区岸线与局部建筑轮廓提供地理参照。建筑高度与统计柱使用独立量纲。记录的疏密受登记行为和快照覆盖影响。</p>
+      <p><a href="https://data.cityofnewyork.us/d/erm2-nwe9">纽约市 311 数据集</a> · <a href="https://data.nyc.gov/d/gthc-hcne">行政区边界</a> · <a href="https://data.cityofnewyork.us/d/3g6p-4u5s">建筑轮廓</a> · <a href="../docs/data_dictionary.md">分析字段字典</a></p>
+    </details>
+  </main>
+</body>
+</html>

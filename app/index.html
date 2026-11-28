@@ -1,0 +1,7 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>纽约 311 · 城市服务观察</title><link rel="stylesheet" href="style.css"></head>
+<body><header><div class="brand"><b>311</b><span>城市服务观察</span></div><div class="source"><a id="returnAtlas" style="color:inherit" href="./">空间沙盘 ↗</a>　·　纽约市开放数据<span> / </span>公共服务请求</div></header>
+<main><section class="intro"><div><small>纽约市 · 公共服务分析</small><h1>服务诉求观察台</h1><p id="population">正在读取本地研究快照…</p></div><button id="methodBtn">查看统计口径 ↗</button></section>
+<form id="filters"><label>开始日期<input type="date" id="start" required></label><label>结束日期<input type="date" id="end" required></label><label>行政区<select id="borough"></select></label><label>诉求类别<select id="type"></select></label><button type="button" id="reset">重置筛选</button></form><div id="notice" role="status"></div>
+<div class="kpis" id="kpis"></div><nav aria-label="分析视图" id="tabs"></nav><div id="view"></div>
+<details id="methods"><summary>数据来源、计算口径与局限</summary><div id="definitions"></div><p><a href="../docs/data_dictionary.md">字段字典</a>　<a href="https://data.cityofnewyork.us/d/erm2-nwe9">NYC Open Data 官方数据集</a></p></details>
+<footer>NYC 311　/　公共服务请求分析<span>本地只读研究快照</span></footer></main><div id="tip" role="tooltip" hidden></div><script src="metrics.js"></script><script src="app.js"></script></body></html>

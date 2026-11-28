@@ -1,0 +1,293 @@
+{
+  "records": 50975,
+  "start": "2025-08-21",
+  "end": "2025-08-26",
+  "observed_days": 6,
+  "bounds": {
+    "Illegal Parking": {
+      "total": 8979,
+      "valid": 8924,
+      "within24": 8909,
+      "unknown": 55,
+      "observed": 0.9983191393993724,
+      "lower": 0.9922040316293574,
+      "upper": 0.998329435349148
+    },
+    "Noise - Residential": {
+      "total": 6553,
+      "valid": 6539,
+      "within24": 6532,
+      "unknown": 14,
+      "observed": 0.9989294999235357,
+      "lower": 0.996795360903403,
+      "upper": 0.998931786967801
+    },
+    "Noise - Street/Sidewalk": {
+      "total": 5278,
+      "valid": 5272,
+      "within24": 5270,
+      "unknown": 6,
+      "observed": 0.9996206373292867,
+      "lower": 0.9984842743463433,
+      "upper": 0.9996210685865858
+    },
+    "Blocked Driveway": {
+      "total": 2519,
+      "valid": 2503,
+      "within24": 2501,
+      "unknown": 16,
+      "observed": 0.9992009588493808,
+      "lower": 0.9928543072647876,
+      "upper": 0.999206034140532
+    },
+    "Noise - Commercial": {
+      "total": 1248,
+      "valid": 1248,
+      "within24": 1248,
+      "unknown": 0,
+      "observed": 1.0,
+      "lower": 1.0,
+      "upper": 1.0
+    },
+    "Noise": {
+      "total": 1054,
+      "valid": 508,
+      "within24": 247,
+      "unknown": 546,
+      "observed": 0.4862204724409449,
+      "lower": 0.23434535104364326,
+      "upper": 0.7523719165085389
+    }
+  },
+  "peak": [
+    "2025-08-23",
+    9260
+  ],
+  "category_count": 144,
+  "categories": [
+    [
+      "Illegal Parking",
+      8979
+    ],
+    [
+      "Noise - Residential",
+      6553
+    ],
+    [
+      "Noise - Street/Sidewalk",
+      5278
+    ],
+    [
+      "Blocked Driveway",
+      2519
+    ],
+    [
+      "Noise - Commercial",
+      1248
+    ],
+    [
+      "Abandoned Vehicle",
+      1201
+    ],
+    [
+      "Drug Activity",
+      1126
+    ],
+    [
+      "Water System",
+      1082
+    ],
+    [
+      "Dirty Condition",
+      1067
+    ],
+    [
+      "Noise",
+      1054
+    ]
+  ],
+  "borough": {
+    "BROOKLYN": 14756,
+    "BRONX": 8628,
+    "MANHATTAN": 9953,
+    "QUEENS": 15473,
+    "STATEN ISLAND": 2113,
+    "UNSPECIFIED": 52
+  },
+  "hourly": {
+    "周一至周五": {
+      "days": 4,
+      "counts": [
+        264.5,
+        148.0,
+        111.5,
+        83.0,
+        70.25,
+        92.0,
+        178.0,
+        291.25,
+        437.25,
+        508.5,
+        511.5,
+        474.0,
+        462.75,
+        435.75,
+        444.5,
+        410.0,
+        403.75,
+        405.75,
+        430.0,
+        380.0,
+        421.0,
+        423.0,
+        447.25,
+        409.5
+      ]
+    },
+    "周末": {
+      "days": 2,
+      "counts": [
+        565.0,
+        398.0,
+        265.0,
+        160.0,
+        129.5,
+        99.5,
+        150.5,
+        203.0,
+        280.0,
+        335.0,
+        392.0,
+        384.0,
+        360.5,
+        393.0,
+        344.5,
+        374.5,
+        348.0,
+        398.5,
+        422.5,
+        481.0,
+        558.0,
+        599.5,
+        742.5,
+        617.5
+      ]
+    }
+  },
+  "top_shares": {
+    "BRONX": {
+      "Illegal Parking": 0.15600370885489107,
+      "Noise - Residential": 0.163769123783032,
+      "Noise - Street/Sidewalk": 0.1878766805748725,
+      "Blocked Driveway": 0.049142327306444133,
+      "Noise - Commercial": 0.019587389893370423
+    },
+    "BROOKLYN": {
+      "Illegal Parking": 0.21699647600975874,
+      "Noise - Residential": 0.13953645974518838,
+      "Noise - Street/Sidewalk": 0.08898075359175929,
+      "Blocked Driveway": 0.05590946055841692,
+      "Noise - Commercial": 0.02927622661968013
+    },
+    "MANHATTAN": {
+      "Illegal Parking": 0.09836230282326937,
+      "Noise - Residential": 0.10690244147493218,
+      "Noise - Street/Sidewalk": 0.14648849593087512,
+      "Blocked Driveway": 0.006731638701898925,
+      "Noise - Commercial": 0.031950165779162064
+    },
+    "QUEENS": {
+      "Illegal Parking": 0.20558392037743164,
+      "Noise - Residential": 0.1159439022813934,
+      "Noise - Street/Sidewalk": 0.05338331286757578,
+      "Blocked Driveway": 0.07399987074258385,
+      "Noise - Commercial": 0.01867769663284431
+    },
+    "STATEN ISLAND": {
+      "Illegal Parking": 0.1282536677709418,
+      "Noise - Residential": 0.10553715097018457,
+      "Noise - Street/Sidewalk": 0.02839564600094652,
+      "Blocked Driveway": 0.02744912446758164,
+      "Noise - Commercial": 0.01893043066729768
+    }
+  },
+  "duration_quantiles": {
+    "Illegal Parking": {
+      "n": 8924,
+      "q25": 0.6052083333333333,
+      "median": 1.2730555555555556,
+      "q75": 3.049861111111111,
+      "p90": 6.351277777777777
+    },
+    "Noise - Residential": {
+      "n": 6539,
+      "q25": 0.465,
+      "median": 0.9627777777777777,
+      "q75": 2.108888888888889,
+      "p90": 4.368777777777778
+    },
+    "Noise - Street/Sidewalk": {
+      "n": 5272,
+      "q25": 0.4282638888888889,
+      "median": 0.8627777777777778,
+      "q75": 1.81,
+      "p90": 3.6185833333333335
+    },
+    "Blocked Driveway": {
+      "n": 2503,
+      "q25": 0.70375,
+      "median": 1.4816666666666667,
+      "q75": 3.29625,
+      "p90": 6.581833333333338
+    },
+    "Noise - Commercial": {
+      "n": 1248,
+      "q25": 0.3713194444444444,
+      "median": 0.7430555555555556,
+      "q75": 1.5602777777777777,
+      "p90": 2.8004166666666666
+    },
+    "Noise": {
+      "n": 508,
+      "q25": 17.345833333333335,
+      "median": 24.708333333333336,
+      "q75": 67.05,
+      "p90": 95.40833333333333
+    }
+  },
+  "standard_weights": {
+    "Illegal Parking": 0.3476025396330776,
+    "Noise - Residential": 0.2547033848790558,
+    "Noise - Street/Sidewalk": 0.20535192614809333,
+    "Blocked Driveway": 0.09749542320726054,
+    "Noise - Commercial": 0.0486113816071359,
+    "Abandoned Vehicle": 0.04623534452537686
+  },
+  "within24": {
+    "BRONX": {
+      "n": 5173,
+      "crude": 0.9969070172047167,
+      "standardized": 0.9964634319848014
+    },
+    "BROOKLYN": {
+      "n": 8036,
+      "crude": 0.9992533598805375,
+      "standardized": 0.9993038871179416
+    },
+    "MANHATTAN": {
+      "n": 3940,
+      "crude": 1.0,
+      "standardized": 1.0
+    },
+    "QUEENS": {
+      "n": 7761,
+      "crude": 0.998324958123953,
+      "standardized": 0.998762288869273
+    },
+    "STATEN ISLAND": {
+      "n": 763,
+      "crude": 1.0,
+      "standardized": 1.0
+    }
+  }
+}

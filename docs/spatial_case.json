@@ -1,0 +1,139 @@
+{
+  "records": 50975,
+  "recordsSha256": "17b6565cdf7bb9b785a71dfc0aa3323b7b9f6d6f676a96852d4b6db1409b4633",
+  "mapped": 50080,
+  "knownBorough": 50923,
+  "unknownBorough": 52,
+  "unknownBoroughMapped": 5,
+  "coverageExamples": {
+    "Street Condition": {
+      "total": 1032,
+      "missing": 315
+    },
+    "Highway Condition": {
+      "total": 44,
+      "missing": 44
+    },
+    "Illegal Parking": {
+      "total": 8979,
+      "missing": 61
+    }
+  },
+  "grids": [
+    {
+      "cellKm": 2,
+      "offsetEastNorthKm": 0,
+      "populatedCells": 251,
+      "mapped": 50080,
+      "highestCell": "8:0",
+      "highestCount": 1164,
+      "boroughCounts": {
+        "QUEENS": 1164
+      },
+      "dailyCounts": {
+        "2025-08-21": 190,
+        "2025-08-22": 219,
+        "2025-08-23": 136,
+        "2025-08-24": 179,
+        "2025-08-25": 214,
+        "2025-08-26": 226
+      },
+      "topTypes": {
+        "Drug Activity": 398,
+        "Traffic": 283,
+        "Noise - Residential": 135,
+        "Noise - House of Worship": 80,
+        "Noise": 75
+      }
+    },
+    {
+      "cellKm": 2,
+      "offsetEastNorthKm": 1,
+      "populatedCells": 244,
+      "mapped": 50080,
+      "highestCell": "7:-1",
+      "highestCount": 1543,
+      "boroughCounts": {
+        "QUEENS": 1543
+      },
+      "dailyCounts": {
+        "2025-08-21": 246,
+        "2025-08-22": 276,
+        "2025-08-23": 233,
+        "2025-08-24": 231,
+        "2025-08-25": 271,
+        "2025-08-26": 286
+      },
+      "topTypes": {
+        "Drug Activity": 676,
+        "Traffic": 281,
+        "Noise - Residential": 138,
+        "Noise - House of Worship": 80,
+        "Noise": 79
+      }
+    },
+    {
+      "cellKm": 4,
+      "offsetEastNorthKm": 0,
+      "populatedCells": 81,
+      "mapped": 50080,
+      "highestCell": "0:0",
+      "highestCount": 2984,
+      "boroughCounts": {
+        "BROOKLYN": 335,
+        "MANHATTAN": 2328,
+        "QUEENS": 320,
+        "UNSPECIFIED": 1
+      },
+      "dailyCounts": {
+        "2025-08-21": 456,
+        "2025-08-22": 557,
+        "2025-08-23": 540,
+        "2025-08-24": 437,
+        "2025-08-25": 442,
+        "2025-08-26": 552
+      },
+      "topTypes": {
+        "Illegal Parking": 581,
+        "Encampment": 274,
+        "Noise - Residential": 220,
+        "Noise - Street/Sidewalk": 189,
+        "Homeless Person Assistance": 184
+      }
+    }
+  ],
+  "boroughAlerts": {
+    "eligible": 347,
+    "candidates": 35,
+    "byBorough": {
+      "BRONX": 7,
+      "BROOKLYN": 8,
+      "MANHATTAN": 5,
+      "QUEENS": 12,
+      "STATEN ISLAND": 3
+    },
+    "strongest": {
+      "borough": "BRONX",
+      "date": "2025-08-26",
+      "hour": 23,
+      "actual": 39,
+      "history": [
+        64,
+        131,
+        133,
+        139,
+        61
+      ],
+      "historyDates": [
+        "2025-08-21",
+        "2025-08-22",
+        "2025-08-23",
+        "2025-08-24",
+        "2025-08-25"
+      ],
+      "baseline": 131,
+      "mad": 8,
+      "score": -7.7566437339808445
+    }
+  }
+}
