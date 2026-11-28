@@ -6,7 +6,7 @@
 
 ## 从公开数据运行
 
-环境：Python 3.12 和 curl。首次准备需联网取回约 32 MB 的固定 CSV。如果已经下载该文件，可将它放到 `data/raw/mirror.csv`，脚本会先核验固定 Git blob。首次构建后可全程离线演示。
+环境：Python 3.12 和 Git。首次准备需联网取回约 32 MB 的固定 CSV。如果已经下载该文件，可将它放到 `data/raw/mirror.csv`，脚本会先核验固定 Git blob。首次构建后可全程离线演示。
 
 ```sh
 git clone https://github.com/cas-11/nyc311-spatial-atlas.git

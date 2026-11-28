@@ -1,16 +1,19 @@
 """Fetch the exact public CSV blob and verify the bytes before replacement."""
 from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import hashlib
-import json
-import subprocess
-import tempfile
+from tempfile import NamedTemporaryFile
+from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 BLOB = "321511dc53f609037c7bbde2eb5f66ca4147a60f"
 SIZE = 31858400
 URL = "https://api.github.com/repos/madelineswallows/NYC-311-Data-Cleaning/git/blobs/" + BLOB
+RAW_URL = (
+    "https://raw.githubusercontent.com/madelineswallows/NYC-311-Data-Cleaning/"
+    "1d0fc85b41cbc0115cbd2c2370f96820c337b6ab/data/raw/"
+    "311_Service_Requests_from_2010_to_Present_20250828.csv"
+)
 RAW = ROOT / "data/raw/mirror.csv"
 
 
@@ -26,25 +29,16 @@ def download():
         verify(RAW.read_bytes())
         print("Verified local source")
         return
-    with tempfile.TemporaryDirectory() as temp:
-        def get(start):
-            end = min(SIZE, start + 1024 * 1024) - 1
-            path = Path(temp) / str(start)
-            subprocess.run(["curl", "-fLsS", "--retry", "3", "--max-time", "180",
-                            "-H", "Accept: application/vnd.github.raw+json",
-                            "-r", f"{start}-{end}", URL, "-o", str(path)], check=True)
-            part = path.read_bytes()
-            if len(part) == SIZE:
-                part = part[start:end + 1]
-            if len(part) != end - start + 1:
-                raise ValueError(f"Incomplete byte range {start}-{end}")
-            return part
-        with ThreadPoolExecutor(max_workers=5) as pool:
-            raw = b"".join(pool.map(get, range(0, SIZE, 1024 * 1024)))
+    with urlopen(RAW_URL, timeout=120) as response:
+        raw = response.read(SIZE + 1)
     verify(raw)
-    temp_path = RAW.with_suffix(".partial")
-    temp_path.write_bytes(raw)
-    temp_path.replace(RAW)
+    with NamedTemporaryFile(dir=RAW.parent, suffix=".part", delete=False) as output:
+        pending = Path(output.name)
+    try:
+        pending.write_bytes(raw)
+        pending.replace(RAW)
+    finally:
+        pending.unlink(missing_ok=True)
     print("Verified", datetime.now(timezone.utc).isoformat(), hashlib.sha256(raw).hexdigest())
 
 
