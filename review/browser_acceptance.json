@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-02T02:30:34.487Z",
+  "chrome": "158.0.8127.37",
+  "cpu": "AMD Ryzen 7 7840HS with Radeon 780M Graphics",
+  "viewport": [
+    1260,
+    920
+  ],
+  "devicePixelRatio": 2,
+  "mobile": [
+    390,
+    844
+  ],
+  "loadedMs": 469,
+  "recompute": {
+    "samples": 32,
+    "medianMs": 3,
+    "p95Ms": 3.599999999976717,
+    "inputRows": 50975,
+    "matchedRows": 15473,
+    "filter": "QUEENS"
+  },
+  "drawSample": {
+    "samples": 32,
+    "medianMs": 2.099999999976717,
+    "p95Ms": 2.8999999999068677,
+    "cells": 251
+  },
+  "canvasDesktopRGBABytes": 5783624,
+  "mobileRGBABytes": 1756800,
+  "peakCell": "8:0",
+  "buildings": {
+    "count": 101,
+    "counts": [
+      4,
+      49,
+      35,
+      10,
+      3
+    ],
+    "selected": {
+      "id": "1284682",
+      "meters": 237.134
+    }
+  },
+  "sizes": [
+    {
+      "file": "records.json",
+      "bodyBytes": 5891774
+    },
+    {
+      "file": "spatial_index.json",
+      "bodyBytes": 190755
+    },
+    {
+      "file": "geography.json",
+      "bodyBytes": 82313
+    }
+  ],
+  "checks": [
+    "city totals, borough translation and ranking",
+    "actual rotate wheel and shift-pan",
+    "pointer hit, rank, six daily values",
+    "2D/3D same totals and daily/category drill",
+    "building height distribution and city denominator hidden",
+    "building pointer and accessible picker, prior city slice and view restored",
+    "actual playback pause and fixed legend",
+    "selected cell with no events retains denominator and zoom limits",
+    "nonrandom missing spatial cases",
+    "invalid date, three questions, rejection and round-trip filters",
+    "mobile first screen, filter and viewport",
+    "no external HTTP requests or page exceptions",
+    "corrupt index fails visibly",
+    "invalid geographic polygons rejected",
+    "no canvas: accessible ranking, detail and truthful answer"
+  ]
+}

@@ -117,6 +117,13 @@ h2 { font-size: 1.1rem; letter-spacing: -.025em; line-height: 1.35; }
 #atlasDetail small, #atlasAnswer small { color: var(--muted); }
 .evidence { color: var(--ink); border-left: 3px solid var(--teal); background: #e8f0e8; padding: 9px 11px; line-height: 1.6; }
 .evidence button, #atlasDetail button:not(.mini-bar), #atlasAnswer button { font-size: .8rem; }
+.building-note { margin: 0 0 10px; color: var(--muted); font-size: .84rem; }
+#atlasBuildingPanel h3 { margin: 16px 0 2px; font-size: .96rem; }
+#atlasBuildingPanel .mini-bar { min-height: 28px; padding-block: 3px; }
+#atlasBuildingPanel .mini-bar:hover { color: inherit; background: transparent; }
+#atlasBuildingDetail { margin-top: 13px; font-size: .86rem; }
+#atlasBuildingDetail dl { display: grid; grid-template-columns: 1fr auto; gap: 3px 9px; margin: 0; }
+#atlasBuildingDetail dd { margin: 0; font-weight: 650; text-align: right; }
 .map-card .timeline-card {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px;
   background: #18363d; border: 0; border-bottom: 1px solid var(--map-line); border-radius: 0;

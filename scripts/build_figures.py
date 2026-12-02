@@ -1,5 +1,6 @@
 """Rebuild static case figures and their numerical evidence from the demo snapshot."""
 from collections import Counter, defaultdict
+import csv
 from datetime import date, timedelta
 import json
 from pathlib import Path
@@ -7,12 +8,22 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter, PercentFormatter
 import numpy as np
+from clean_data import parse_time
+from download_data import RAW, verify
 
 ROOT = Path(__file__).resolve().parents[1]
 BORO = {"BRONX":"布朗克斯", "BROOKLYN":"布鲁克林", "MANHATTAN":"曼哈顿",
         "QUEENS":"皇后区", "STATEN ISLAND":"斯塔滕岛"}
 COLORS = ["#146B73", "#4778A1", "#A35823", "#785C88", "#65784D", "#A0AAB2"]
+EDA_FIELDS = {
+    "Closed Date": "结束日期",
+    "Latitude": "纬度",
+    "Longitude": "经度",
+    "Complaint Type": "诉求类别",
+    "Status": "工单状态",
+}
 
 
 def save(fig, name):
@@ -21,6 +32,92 @@ def save(fig, name):
     for ext in ("png", "pdf"):
         fig.savefig(directory / f"{name}.{ext}", dpi=230, bbox_inches="tight", facecolor="white")
     plt.close(fig)
+
+
+def window_missing(first, last, expected_counts):
+    """Count empty CSV fields after the same key and date checks as preprocessing."""
+    verify(RAW.read_bytes())
+    seen = set()
+    days = Counter()
+    missing = Counter()
+    with RAW.open(encoding="utf-8-sig", newline="") as stream:
+        for row in csv.DictReader(stream):
+            key = row["Unique Key"].strip()
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            created = parse_time(row["Created Date"])
+            if created is None or not first <= created.date() <= last:
+                continue
+            days[created.date()] += 1
+            for field in EDA_FIELDS:
+                missing[field] += not row[field].strip()
+    if days != expected_counts:
+        raise ValueError("EDA source dates/counts do not match the processed snapshot.")
+    return missing
+
+
+def eda_figure(types, boroughs, days):
+    total = days.total()
+    first, last = min(days), max(days)
+    missing = window_missing(first, last, days)
+    top = sorted(types.items(), key=lambda item: (-item[1], item[0]))[:15]
+    head = sum(count for _, count in top)
+    areas = sorted(BORO, key=lambda key: -boroughs[key])
+    areas.append("UNSPECIFIED")
+
+    fig = plt.figure(figsize=(9.55, 6.3), layout="constrained")
+    layout = fig.add_gridspec(2, 2, width_ratios=(1.13, 1), height_ratios=(.92, 1.08))
+    category = fig.add_subplot(layout[:, 0])
+    field = fig.add_subplot(layout[0, 1])
+    area = fig.add_subplot(layout[1, 1])
+    number = FuncFormatter(lambda value, position: f"{value:,.0f}")
+    ink = "#183942"
+
+    category.set_title("A  诉求类别频数", loc="left", weight="bold")
+    category.set_xlabel(
+        f"登记量（件）\n前 15 类 {head:,} 件，其余 {len(types) - len(top)} 类 {total - head:,} 件"
+    )
+    category.barh(range(len(top)), [count for _, count in top], color=COLORS[0], height=.60)
+    category.set_yticks(range(len(top)), [label for label, _ in top], fontsize=10.5)
+    category.set_xlim(0, max(count for _, count in top) * 1.21)
+    category.xaxis.set_major_formatter(number)
+    for i, (_, count) in enumerate(top):
+        category.annotate(f"{count:,}", (count, i), xytext=(4, 0), textcoords="offset points",
+                          va="center", color=ink, fontsize=10)
+
+    field.set_title("B  原始字段缺失率", loc="left", weight="bold")
+    field.set_xlabel("空字段占六日全部登记的比例")
+    field.set_yticks(range(len(EDA_FIELDS)), list(EDA_FIELDS.values()))
+    field.set_xlim(0, max(missing.values()) / total * 1.49)
+    field.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    for i, key in enumerate(EDA_FIELDS):
+        rate = missing[key] / total
+        field.barh(i, rate, color=COLORS[2], height=.56)
+        field.annotate(f"{rate:.2%}（{missing[key]:,}）", (rate, i), xytext=(4, 0),
+                       textcoords="offset points", va="center", color=ink, fontsize=10)
+
+    area.set_title("C  行政区登记规模", loc="left", weight="bold")
+    area.set_xlabel("登记量（件）")
+    area.set_yticks(range(len(areas)), [BORO.get(key, "未指定") for key in areas])
+    area.set_xlim(0, max(boroughs.values()) * 1.25)
+    area.xaxis.set_major_formatter(number)
+    for i, key in enumerate(areas):
+        count = boroughs[key]
+        area.barh(i, count, color=COLORS[1] if key in BORO else COLORS[5], height=.56)
+        area.annotate(f"{count:,}", (count, i), xytext=(4, 0), textcoords="offset points",
+                      va="center", color=ink, fontsize=10)
+
+    for axis in (category, field, area):
+        axis.invert_yaxis()
+        axis.tick_params(axis="y", length=0)
+        axis.grid(axis="x", alpha=.18)
+        axis.set_axisbelow(True)
+    fig.suptitle(f"{first:%Y-%m-%d} 至 {last:%m-%d}　镜像窗口 {total:,} 件",
+                 fontsize=14, weight="bold", color=ink)
+    save(fig, "eda")
+    print(f"EDA n={total}; categories={len(types)}; top15={head}; "
+          f"tail={total - head}; raw missing={dict(missing)}; boroughs={dict(boroughs)}")
 
 
 def run():
@@ -33,6 +130,7 @@ def run():
     types = Counter(r["type"] for r in rows)
     cell = Counter((r["borough"].upper(),r["type"]) for r in rows)
     boro = Counter(r["borough"].upper() for r in rows)
+    eda_figure(types, boro, days)
     values = defaultdict(list)
     durations = defaultdict(list)
     for r in rows:
@@ -99,6 +197,7 @@ def run():
     ax.set_xscale("symlog",linthresh=1)
     ticks = [v for v in (0,.5,1,2,4,8,16,32,64,128,256) if v < max(s["p90"] for s in quant.values())*1.1]
     ax.set_xticks(ticks,labels=[str(v) for v in ticks])
+    ax.set_xlim(left=0)
     ax.invert_yaxis()
     ax.grid(axis="x",alpha=.2)
     ax.set_title("已结案有效记录  ·  粗线为四分位区间，圆点为中位数，右端为 P90",loc="left",fontsize=11)

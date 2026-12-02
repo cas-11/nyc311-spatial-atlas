@@ -5,6 +5,7 @@ const fmt=n=>Number.isFinite(n)?n.toLocaleString("zh-CN",{maximumFractionDigits:
 const district=k=>M.districts[k]||M.districts[String(k).toUpperCase()]||k;
 const tabs=["总览","时间规律","区域与类别","结案时长","异常诊断","规则问数","年度参照"];
 let rows=[],first,last,types=[],tab=0,activeAlert=0,scope="本地研究样本",queryText="",coverage=null;
+let modelEnabled=false,modelAnswer=null,queryRequest=null;
 const choices=(arr,fn=x=>x)=>arr.map(x=>'<option value="'+esc(x)+'">'+esc(fn(x))+'</option>').join("");
 const empty=msg=>'<p class="empty">'+esc(msg||"当前组合没有记录，可调整筛选条件。")+'</p>';
 const panel=(title,sub,body,wide=false)=>'<section class="panel '+(wide?"wide":"")+'"><h2>'+esc(title)+'</h2><p class="subtitle">'+esc(sub)+'</p>'+body+'</section>';
@@ -93,11 +94,11 @@ function durationView(sub){
     panel("分区比较","可选择同一类别以减少业务构成差异 · 单位为小时",table(["行政区","有效件","中位数","P90"],region))+
     panel("类别内四分位与尾部","按诉求量取前八类；超围点按类别内 Tukey 的 1.5 × 四分位距规则计算",table(["类别","有效件","Q1 / h","中位 / h","Q3 / h","P90 / h","超围点数"],stats.map(line=>line.map((v,i)=>i?fmt(v):v))),true);
 }
-function answer(q,f){
-  const plan=M.parse(q,f,types);
-  if(!plan)return empty("未识别问题或限定词。请选择下方模板，也可在模板前加行政区名称、年份或完整英文类别名。");
-  const pf=plan.f,original=scopeText(pf);pf.start=pf.start<first?first:pf.start;pf.end=pf.end>last?last:pf.end;
-  if(pf.start>pf.end)return '<div class="result"><strong>请求日期超出明细范围</strong><p>'+esc(original)+'</p><p>快照覆盖 '+first+' 至 '+last+'；命中 0 件。所请求时段缺少观测，无法判断当时登记量。</p></div>';
+function answer(plan,model=false){
+  const pf={...plan.f},original=scopeText(pf);
+  pf.start=pf.start<first?first:pf.start;pf.end=pf.end>last?last:pf.end;
+  const method=model?'<p class="note">大模型解析 · 本地计算</p>':"";
+  if(pf.start>pf.end)return '<div class="result"><strong>请求日期超出明细范围</strong>'+method+'<p>'+esc(original)+'</p><p>快照覆盖 '+first+' 至 '+last+'；命中 0 件。所请求时段缺少观测，无法判断当时登记量。</p></div>';
   const sub=M.filter(rows,pf);
   let result=empty(),name={borough:"分区计数",month:"按月计数",day:"逐日计数",alert:"同小时基线诊断",duration:"结案时长分布"}[plan.op];
   if(plan.op==="alert" && pf.start<=pf.end)result=alertView(M.alerts(rows,pf,first,last),pf,false);
@@ -107,7 +108,67 @@ function answer(q,f){
     if(plan.op==="day"){const series=M.counts(sub,r=>r.date);result=trend(M.dates(pf.start,pf.end).map(d=>[d,series.get(d)||0]),false)}
     if(plan.op==="duration")result=durationView(sub);
   }
-  return '<div class="result"><strong>'+esc(name)+'</strong><p>'+esc(original)+'</p><p class="note">来源 · '+esc(scope)+'，覆盖 '+first+' 至 '+last+'；命中 '+fmt(sub.length)+' 件。'+(pf.noise?' 类别匹配不区分大小写。':'')+'</p></div>'+result;
+  return '<div class="result"><strong>'+esc(name)+'</strong>'+method+'<p>'+esc(original)+'</p><p class="note">来源 · '+esc(scope)+'，覆盖 '+first+' 至 '+last+'；命中 '+fmt(sub.length)+' 件。'+(pf.noise?' 类别匹配不区分大小写。':'')+'</p></div>'+result;
+}
+function queryResult(f){
+  if(!queryText)return "";
+  if(M.queryConflict(queryText,types))return empty("问句中的日期或类别条件冲突。请保留一组一致的范围后重新提交。");
+  if(queryRequest)return empty("正在用大模型解析问句…");
+  if(modelAnswer?.error)return empty(modelAnswer.error);
+  if(modelAnswer?.plan)return answer(modelAnswer.plan,true);
+  const plan=M.parse(queryText,f,types);
+  return plan?answer(plan):empty("未识别问题或限定词。请选择上方模板，也可在模板前加行政区名称、年份或完整英文类别名。");
+}
+function clearModelQuery(){
+  queryRequest?.abort();
+  queryRequest=null;
+  modelAnswer=null;
+}
+function changeQueryScope(){
+  if(!queryRequest&&!modelAnswer)return;
+  clearModelQuery();
+  modelAnswer={error:"筛选条件已更新，请重新提交问句。"};
+}
+async function askQuestion(question){
+  clearModelQuery();
+  queryText=question.trim();
+  activeAlert=0;
+  $("question").value=queryText;
+  const base=getFilter();
+  const local=queryText&&M.parse(queryText,base,types);
+  if(!queryText||!modelEnabled||local||M.queryConflict(queryText,types)){
+    $("queryResult").innerHTML=queryResult(base);
+    return;
+  }
+  if([...queryText].length>300){
+    modelAnswer={error:"大模型问句最多支持 300 个字符，请缩短问句后重试。"};
+    $("queryResult").innerHTML=queryResult(base);
+    return;
+  }
+  const request=new AbortController();
+  queryRequest=request;
+  $("queryResult").innerHTML=queryResult(base);
+  const serviceError="模型问数暂不可用。可以重试，或选择上方模板进行本地查询。";
+  const timeout=setTimeout(()=>request.abort(),15000);
+  let result;
+  try{
+    const response=await fetch("../api/query/interpret",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({question:queryText,base}),
+      signal:request.signal
+    });
+    const data=await response.json();
+    result=response.ok&&data.plan?{plan:data.plan}:{error:data.error||serviceError};
+  }catch{
+    result={error:serviceError};
+  }finally{
+    clearTimeout(timeout);
+  }
+  if(queryRequest!==request)return;
+  queryRequest=null;
+  modelAnswer=result;
+  $("queryResult").innerHTML=queryResult(base);
 }
 let officialDaily=null,annualError="",sampleTitle="",sampleDefinitions="";
 function annualView(){
@@ -148,7 +209,12 @@ function render(){
   if(!valid)body=panel("日期范围无效","修正日期或重置筛选。","",true);
   else if(tab===5){
     const examples=["各区诉求量","噪声逐日趋势","曼哈顿有哪些异常","结案耗时中位数"];
-    body=panel("中文规则问数","示例模板支持行政区、年份及完整英文类别名。上个月以当前筛选结束日期为锚点。",'<form id="ask" class="qform"><input id="question" aria-label="中文数据问题" placeholder="例如：2025 年哪些地区的噪声投诉数量较多？" value="'+esc(queryText)+'"><button>查询</button></form><div class="examples">'+examples.map(q=>'<button data-question="'+q+'">'+q+'</button>').join("")+'</div>'+(queryText?answer(queryText,f):""),true);
+    const title=modelEnabled?"中文问数":"中文规则问数";
+    const hint=modelEnabled?"优先匹配本地规则。未匹配时将问句和当前筛选发送给并行智算云解析，统计和绘图在本机完成。":"示例模板支持行政区、年份及完整英文类别名。上个月以当前筛选结束日期为锚点。";
+    const example=modelEnabled?"例如：布鲁克林那几天的住宅噪声每天有多少？":"例如：2025 年哪些地区的噪声投诉数量较多？";
+    const form='<form id="ask" class="qform"><input id="question" aria-label="中文数据问题" placeholder="'+esc(example)+'" value="'+esc(queryText)+'"><button>查询</button></form>';
+    const templates='<div class="examples">'+examples.map(q=>'<button data-question="'+q+'">'+q+'</button>').join("")+'</div>';
+    body=panel(title,hint,form+templates+'<div id="queryResult" aria-live="polite">'+queryResult(f)+'</div>',true);
   }else if(!sub.length&&tab!==4)body=panel("暂无匹配记录",scopeText(f),empty(),true);
   else{
     const bs=M.rank(M.counts(sub,r=>r.borough)),ts=M.rank(M.counts(sub,r=>r.type)),ms=months(sub,f);
@@ -175,24 +241,37 @@ function drill(field,value){if(field==="month" && value.length===10){$("start").
   else if(field==="month"){const days=M.dates(first,last).filter(d=>d.startsWith(value));$("start").value=days[0];$("end").value=days.at(-1)}
   else if(field==="day"){$("start").value=$("end").value=value;tab=0}
   else $(field).value=value;
-  activeAlert=0;render();
+  changeQueryScope();activeAlert=0;render();
 }
 document.addEventListener("click",e=>{
   const el=e.target.closest("[data-tab],[data-field],[data-month],[data-day],[data-question]");if(!el)return;
-  if(el.dataset.tab!==undefined){tab=Number(el.dataset.tab);activeAlert=0;render()}
-  else if(el.dataset.question){queryText=el.dataset.question;activeAlert=0;render()}
+  if(el.dataset.tab!==undefined){
+    tab=Number(el.dataset.tab);
+    if(tab!==5&&queryRequest){
+      clearModelQuery();
+      modelAnswer={error:"已离开问数页，请重新提交问句。"};
+    }
+    activeAlert=0;render();
+  }
+  else if(el.dataset.question)askQuestion(el.dataset.question);
   else if(el.dataset.field)drill(el.dataset.field,el.dataset.value);
   else if(el.dataset.month)drill("month",el.dataset.month);
   else if(el.dataset.day)drill("day",el.dataset.day);
 });
 document.addEventListener("keydown",e=>{if(e.target.dataset.month&&["Enter"," "].includes(e.key)){e.preventDefault();drill("month",e.target.dataset.month)}});
-document.addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="ask"){queryText=$("question").value.trim();activeAlert=0;render()}});
+document.addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="ask")askQuestion($("question").value)});
 document.addEventListener("change",e=>{if(e.target.id==="pickAlert"){activeAlert=Number(e.target.value);render()}});
 function tip(e){const el=e.target.closest("[data-tip]"),t=$("tip");if(!el){t.hidden=true;return}t.hidden=false;t.textContent=el.dataset.tip;
   const r=el.getBoundingClientRect();t.style.left=Math.max(3,Math.min(innerWidth-t.offsetWidth-5,(e.clientX||r.left)+9))+"px";t.style.top=Math.max(2,Math.min(innerHeight-t.offsetHeight-3,(e.clientY||r.top)+10))+"px"}
 document.addEventListener("pointermove",tip);document.addEventListener("focusin",tip);document.addEventListener("pointerout",()=>$("tip").hidden=true);document.addEventListener("focusout",()=>$("tip").hidden=true);
 $("methodBtn").onclick=()=>{$("methods").open=true;$("methods").scrollIntoView({behavior:"smooth"})};
 async function init(){
+  const configRequest=new AbortController();
+  const configTimeout=setTimeout(()=>configRequest.abort(),2500);
+  const modelConfig=fetch("../api/query/config",{signal:configRequest.signal})
+    .then(response=>response.ok?response.json():null)
+    .catch(()=>null)
+    .finally(()=>clearTimeout(configTimeout));
   const res=await fetch("../data/processed/records.json");if(!res.ok)throw Error("records.json "+res.status);rows=await res.json();
   if(!rows.length)throw Error("快照为空");
   const days=[...new Set(rows.map(r=>r.date))].sort();first=days[0];last=days.at(-1);
@@ -201,9 +280,10 @@ async function init(){
   types=[...new Set(rows.map(r=>r.type))].sort();$("type").innerHTML='<option value="">全部类别</option>'+choices(types);
   $("borough").innerHTML='<option value="">全部行政区</option>'+choices([...new Set(rows.map(r=>r.borough))].sort(),district);
   for(const k of ["start","end"]){$(k).min=first;$(k).max=last}
-  $("filters").onchange=()=>{activeAlert=0;render()};
-  $("reset").onclick=()=>{$("start").value=first;$("end").value=last;$("borough").value=$("type").value="";activeAlert=0;queryText="";render()};
-  sampleDefinitions=scope+"。件数为当前记录数。结案和有效时长以数据字典的字段条件为准，未结案及无效时长不参与分位数。时长单位为小时。行政区计数缺少人口分母。异常基线为前七天同一小时计数的中位数，至少三日且基线至少五件。偏离分母取 1、1.4826 × MAD 与基线平方根的最大值，绝对偏离达到 3 时进入人工复核。短窗基线无法控制周周期，多次筛查可能误报。问数在本机匹配模板，查询只读。";
+  $("filters").onchange=()=>{changeQueryScope();activeAlert=0;render()};
+  $("reset").onclick=()=>{$("start").value=first;$("end").value=last;$("borough").value=$("type").value="";activeAlert=0;queryText="";clearModelQuery();render()};
+  modelEnabled=(await modelConfig)?.enabled===true;
+  sampleDefinitions=scope+"。件数为当前记录数。结案和有效时长以数据字典的字段条件为准，未结案及无效时长不参与分位数。时长单位为小时。行政区计数缺少人口分母。异常基线为前七天同一小时计数的中位数，至少三日且基线至少五件。偏离分母取 1、1.4826 × MAD 与基线平方根的最大值，绝对偏离达到 3 时进入人工复核。短窗基线无法控制周周期，多次筛查可能误报。问数优先匹配本机模板，统计查询只读。";
   $("reset").click();
   const params=new URLSearchParams(location.search);
   for(const key of ["borough","type"]){

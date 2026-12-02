@@ -8,7 +8,7 @@ const input = key => byId("atlas" + key);
 const datesControl = ["Start","End","Borough","Type"];
 const option = (value, label) => '<option value="'+html(value)+'">'+html(label)+'</option>';
 let records, spatial, geography, scene, days, startDay, endDay;
-let mode = "3d", selected = "", playing = 0, current, evidence = "";
+let mode = "3d", cityMode = "3d", selected = "", playing = 0, current, evidence = "";
 let alertCache = new Map();
 
 function filterValues() {
@@ -56,7 +56,47 @@ function drawDetail(f,cell) {
   else body += cell?'<p>该格在当前切片中有 0 件可定位记录。</p>':'<p>当前条件没有匹配记录。</p>';
   input("Detail").innerHTML=body;
 }
+function showBuilding(building) {
+  input("BuildingPicker").value=building?.id||"";
+  input("BuildingDetail").innerHTML=building
+    ? '<dl><dt>DOITT 编号</dt><dd>'+html(building.id)+'</dd><dt>屋顶离地高度</dt><dd>'+format(building.h)+' 米</dd></dl>'
+    : '点选轮廓或按编号选择建筑，查看屋顶离地高度。';
+}
+function prepareBuildingPanel() {
+  const buildings=geography.buildings;
+  const bins=[
+    {limit:10,label:"＜ 10 米"},
+    {limit:25,label:"10 至 ＜ 25 米"},
+    {limit:50,label:"25 至 ＜ 50 米"},
+    {limit:100,label:"50 至 ＜ 100 米"},
+    {limit:Infinity,label:"≥ 100 米"}
+  ];
+  const counts=Array(bins.length).fill(0);
+  for(const building of buildings)counts[bins.findIndex(bin=>building.h<bin.limit)]++;
+  const max=Math.max(...counts);
+  input("BuildingScope").textContent="共 "+format(buildings.length)+" 栋建筑。该参照层独立于 311 工单切片。";
+  input("BuildingHeights").innerHTML=bins.map((bin,i)=>
+    '<div class="mini-bar"><span>'+html(bin.label)+'</span><i aria-hidden="true" style="width:'+100*counts[i]/max+'%"></i><b>'+format(counts[i])+'</b></div>'
+  ).join("");
+  input("BuildingPicker").innerHTML=option("","选择编号")+buildings.map(b=>option(b.id,"DOITT "+b.id)).join("");
+  showBuilding(null);
+}
 function draw() {
+  const buildingMode=mode==="buildings";
+  for(const key of ["Metrics","Filters","Dates","Query","Ranking","Slice"])input(key).hidden=buildingMode;
+  input("BuildingPanel").hidden=!buildingMode;
+  byId("main-title").textContent=buildingMode?"Flatiron 街区建筑轮廓":"纽约市服务诉求分布";
+  input("Title").textContent=!scene?"网格排行模式":buildingMode?"Flatiron 街区 · 建筑参照":mode==="2d"?"诉求网格 · 正上方俯视":"诉求网格 · 三维沙盘";
+  for(const [key,value] of [["3d","3d"],["2d","2d"],["Buildings","buildings"]])input(key).setAttribute("aria-pressed",String(mode===value));
+  input("Buildings").textContent=buildingMode?"返回统计层":"建筑参照";
+  input("Canvas")?.setAttribute("aria-label",buildingMode?"Flatiron 街区建筑轮廓":"纽约市 311 诉求网格沙盘");
+  byId("map-help").textContent=buildingMode?"点击建筑查看 DOITT 编号与距地高度 · 拖动旋转 · 滚轮缩放":"点选网格查看证据 · 拖动旋转或俯视平移 · Shift 拖动平移 · 滚轮缩放";
+  if(buildingMode){
+    input("Range").textContent="曼哈顿局部查询窗口 · 纽约市官方建筑轮廓";
+    input("Legend").textContent="屋顶离地高度 · 米";
+    scene.update({cells:[],mode,selected:null,borough:""});
+    return;
+  }
   const f=filterValues();
   current=tally(f);
   let cell=current.cells.find(c => c.id===selected);
@@ -70,11 +110,7 @@ function draw() {
   input("Metrics").innerHTML=metric("筛选诉求",total,"件")+metric("可定位",current.mapped,"件")+metric("缺可用坐标",current.missing,"件");
   input("Status").textContent=!current.valid?"日期无效，请在六日观察窗内选择有序区间。":
     (total&&!current.mapped?"当前 "+format(total)+" 件均缺可用坐标。":"已核对 "+format(total)+" 条记录；"+current.cells.length+" 个有记录的网格。");
-  input("Title").textContent=!scene?"网格排行模式":mode==="buildings"?"Flatiron 街区 · 建筑参照":mode==="2d"?"诉求网格 · 正上方俯视":"诉求网格 · 三维沙盘";
-  for (const [key,value] of [["3d","3d"],["2d","2d"],["Buildings","buildings"]]) input(key).setAttribute("aria-pressed",String(mode===value));
-  input("Legend").innerHTML=mode==="buildings"?"屋顶距地高度 · 米　｜　" + geography.buildings.length + " 栋有高度的轮廓；统计面板沿用当前诉求切片":
-    '<span>每格件数 · '+(cell?.n===0?"描边标出已选空格":"仅绘有记录格")+'</span> '+(window.AtlasScene?.legend||[]).filter(b=>b.min>0).map(b=>'<span style="white-space:nowrap"><i style="display:inline-block;width:10px;height:10px;background:'+b.color+'"></i> '+html(b.label)+'</span>').join(" ");
-  byId("map-help").textContent=mode==="buildings"?"点击建筑查看 DOITT 编号与距地高度 · 拖动旋转 · 滚轮缩放":"点选网格查看证据 · 拖动旋转或俯视平移 · Shift 拖动平移 · 滚轮缩放";
+  input("Legend").innerHTML='<span>每格件数 · '+(cell?.n===0?"描边标出已选空格":"仅绘有记录格")+'</span> '+(window.AtlasScene?.legend||[]).filter(b=>b.min>0).map(b=>'<span style="white-space:nowrap"><i style="display:inline-block;width:10px;height:10px;background:'+b.color+'"></i> '+html(b.label)+'</span>').join(" ");
   input("Rank").innerHTML=current.cells.slice(0,5).map((c,i)=>
     '<button type="button" class="rank-row" data-cell="'+html(c.id)+'" aria-pressed="'+(selected===c.id)+'"><span>'+String(i+1).padStart(2,"0")+'　'+html(c.id)+'</span><i style="--w:'+Math.round(c.n*100/current.cells[0].n)+'%"></i><b>'+format(c.n)+'</b></button>').join("")||"<p>此范围没有可定位记录。</p>";
   input("Table").innerHTML=option("","全部网格")+displayCells.map(c=>option(c.id,c.id+" · "+format(c.n)+" 件")).join("");
@@ -99,7 +135,13 @@ function chooseCell(id,focus) {
   selected=id||"";evidence="";draw();
   if(focus && selected) scene?.focusCell(selected);
 }
-function chooseMode(value) { mode=value;draw(); }
+function chooseMode(value) {
+  if(value==="buildings"){
+    if(mode==="buildings")value=cityMode;
+    else {cityMode=mode;showBuilding(null);}
+  }
+  mode=value;draw();
+}
 function showAnswer(text) { evidence='<p class="evidence">'+html(text)+'</p>';input("Answer").innerHTML=evidence; }
 function regionalAlerts(f) {
   // Dates only restrict the target hours. Their reference days may precede the active dates.
@@ -154,6 +196,7 @@ function bindEvents() {
     else {input("Type").value=b.dataset.value;draw();}
   };
   for(const [key,val] of [["3d","3d"],["2d","2d"],["Buildings","buildings"]]) input(key).onclick=()=>{stop();chooseMode(val);};
+  input("BuildingPicker").onchange=event=>scene.selectBuilding(event.target.value);
   input("ZoomIn").onclick=()=>scene?.zoom(1.25);input("ZoomOut").onclick=()=>scene?.zoom(.8);
   input("Home").onclick=()=>{stop();if(mode==="buildings")chooseMode("3d");scene?.reset();};
   input("Rotate").onclick=()=>scene?.rotate(Math.PI/8);
@@ -194,9 +237,9 @@ async function initAtlas() {
     else if(Array.from(input(key).options).some(o=>o.value===val))input(key).value=val;
   }
   let fallback="";
-  try { scene=AtlasScene(input("Canvas"),geography,id=>chooseCell(id,false)); }
+  try { scene=AtlasScene(input("Canvas"),geography,id=>chooseCell(id,false),showBuilding); }
   catch (e){fallback="当前环境未能启用画布，可通过精确排行与网格索引探索。";input("Canvas").hidden=true;}
-  bindEvents();draw();
+  prepareBuildingPanel();bindEvents();draw();
   if(fallback){input("Canvas").parentElement.textContent=fallback;
     for(const id of ["2d","3d","Buildings","ZoomIn","ZoomOut","Home","Rotate"])input(id).disabled=true;}
   if(input("Borough").value)scene?.focusBorough(input("Borough").value);

@@ -80,7 +80,7 @@
     }
   }
 
-  function AtlasScene(canvas,geo,onPick) {
+  function AtlasScene(canvas,geo,onPick,onBuildingPick) {
     const ctx=canvas.getContext("2d",{alpha:false});
     if(!ctx)throw Error("浏览器无法创建绘图画布，请查阅空间统计表。");
     const land=(Array.isArray(geo?.land)?geo.land:[]).filter(usable);
@@ -334,6 +334,13 @@
       if(!box||state.mode==="buildings")return false;
       move({x:box.x,y:box.y,dx:0,dy:0,zoom:clamp(Math.min(cityFrame.w/box.w,cityFrame.h/box.h)*.94,1,4)});return true;
     }
+    function selectBuilding(id) {
+      if(state.mode!=="buildings")return;
+      const building=buildings.find(item=>item.id===id);
+      localPick=building?.id??null;
+      onBuildingPick?.(building);
+      schedule();
+    }
     function hit(x,y) {
       for(let i=hits.length-1;i>=0;i--) {
         const o=hits[i];
@@ -344,11 +351,11 @@
       }
       return null;
     }
-    function pointForCell(id) {
-      const obj=hits.find(o=>o.id===id && o.c);
+    function pointForObject(id) {
+      const obj=hits.find(o=>o.id===id);
       if(!obj)return null;
-      const probes=[obj.center];
-      for(const face of obj.faces)probes.push(face.reduce(([x,y],[a,b])=>[x+a/face.length,y+b/face.length],[0,0]));
+      const probes=obj.center?[obj.center]:[];
+      for(const face of obj.faces.concat(obj.wallsOnScreen||[]))probes.push(face.reduce(([x,y],[a,b])=>[x+a/face.length,y+b/face.length],[0,0]));
       for(const [x,y] of probes)if(x>=0&&x<w&&y>=0&&y<h&&hit(x,y)?.id===id)return {x,y};
       return null;
     }
@@ -387,7 +394,7 @@
       if(!tracked)return;
       if(e.type==="pointerup" && drag && !drag.moved && pointers.size===0) {
         const o=hit(...position(e));
-        if(state.mode==="buildings"){localPick=o?.id??null;schedule();}
+        if(state.mode==="buildings")selectBuilding(o?.id);
         else if(o && onPick)onPick(o.id);
       }
       pinch=null;
@@ -412,7 +419,7 @@
       if(actions[e.key]){e.preventDefault();actions[e.key]();}
     },eventOptions);
     observer.observe(canvas);schedule();
-    return {update,reset,zoom,rotate,pan,focusCell,focusBorough,pointForCell,
+    return {update,reset,zoom,rotate,pan,focusCell,focusBorough,pointForObject,selectBuilding,
       getState:()=>({mode:state.mode,selected:state.selected,yaw:cam.yaw,pitch:cam.pitch,zoom:cam.zoom,panX:cam.dx,panY:cam.dy,
         targetX:cam.x,targetY:cam.y,renderedCells:hits.filter(o=>!!o.c).length,visibleBuildings:shownBuildings,
         pickedBuilding:localPick,width:w,height:h,drawMs:frameMs,pixelRatio:px,bufferBytes:canvas.width*canvas.height*4}),

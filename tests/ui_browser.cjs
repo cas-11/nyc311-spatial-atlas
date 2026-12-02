@@ -1,33 +1,87 @@
 /* Run from the repository root with Node 22+ and a local Chromium browser. */
 const {spawn}=require("node:child_process");
-const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+const fs=require("node:fs"),path=require("node:path");
 const assert=require("node:assert/strict");
 const {createInterface}=require("node:readline");
 const {once}=require("node:events");
-const root=process.cwd(),tmp=fs.mkdtempSync(path.join(os.tmpdir(),"nyc311-ui-"));
-const executable=process.env.CHROME_PATH||"C:/Program Files/Google/Chrome/Application/chrome.exe";
+const {chromium}=require("playwright");
+const screenshots=process.env.NYC311_SCREENSHOTS_DIR||"screenshots";
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function mockModelRequests(){
+  const nativeFetch=window.fetch.bind(window);
+  const requests=[];
+  window.modelTest={requests};
+  const json=(data,status=200)=>new Response(JSON.stringify(data),{
+    status,headers:{"Content-Type":"application/json"}
+  });
+  window.fetch=async(input,options)=>{
+    const route=new URL(typeof input==="string"?input:input.url,location.href).pathname;
+    if(route==="/api/query/config"){
+      return json({enabled:sessionStorage.getItem("modelTestEnabled")==="yes"});
+    }
+    if(route!=="/api/query/interpret")return nativeFetch(input,options);
+    const request=JSON.parse(options.body);
+    requests.push(request);
+    if(request.question==="按街区排查路面状况"){
+      return json({error:"大模型暂不可用，请使用本地规则示例。"},503);
+    }
+    const response=()=>json({plan:{
+      op:"borough",f:{...request.base,type:"Noise - Residential",noise:false}
+    }});
+    if(request.question==="居民住处的噪音在各区各有几单"){
+      return new Promise(resolve=>{
+        window.modelTest.finishLateResponse=()=>resolve(response());
+      });
+    }
+    return response();
+  };
+}
+async function waitFor(predicate,description){
+  for(let i=0;i<100;i++){
+    if(await predicate())return;
+    await wait(50);
+  }
+  assert.fail(description);
+}
 async function main(){
   const records=JSON.parse(fs.readFileSync("data/processed/records.json","utf8").replace(/^\uFEFF/,""));
   const server=spawn(process.env.PYTHON||"python",["app.py","--port","0"],{stdio:["ignore","pipe","inherit"],windowsHide:true});
   const lines=createInterface({input:server.stdout});
   const [message]=await once(lines,"line"),url=message.match(/https?:\/\/[^ ]+/)?.[0];
   if(!url){server.kill();throw Error("No application URL in "+message)}
-  const proc=spawn(executable,["--headless=new","--disable-gpu","--no-first-run","--no-default-browser-check","--disable-background-networking","--remote-debugging-pipe","--user-data-dir="+tmp,"about:blank"],{stdio:["ignore","ignore","ignore","pipe","pipe"],windowsHide:true});
-  let seq=0,session,buf="",pending=new Map();
-  const guard=setTimeout(()=>{proc.kill();server.kill();process.exit(1)},90000);
-  proc.stdio[4].setEncoding("utf8");proc.stdio[4].on("data",str=>{
-    buf+=str;let i;
-    while((i=buf.indexOf("\0"))>=0){const m=JSON.parse(buf.slice(0,i));buf=buf.slice(i+1);if(pending.has(m.id)){const [ok,no]=pending.get(m.id);pending.delete(m.id);m.error?no(Error(m.error.message)):ok(m.result)}}
-  });
-  function call(method,params={},sid=session){const id=++seq;return new Promise((ok,no)=>{pending.set(id,[ok,no]);proc.stdio[3].write(JSON.stringify({method,params,id,sessionId:sid})+"\0")})}
-  async function expr(s){const r=await call("Runtime.evaluate",{expression:s,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value}
-  async function shot(name){const r=await call("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});fs.mkdirSync("screenshots",{recursive:true});fs.writeFileSync("screenshots/"+name+".png",Buffer.from(r.data,"base64"))}
+  let browser,session;
+  const call=(method,params={})=>session.send(method,params);
+  async function expr(s){const r=await call("Runtime.evaluate",{expression:s,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value}
+  async function shot(name,targets){
+    const clip=targets?await expr(`(() => {
+      const boxes = ${JSON.stringify(targets)}.map(s => document.querySelector(s).getBoundingClientRect());
+      const x = Math.max(0, Math.floor(Math.min(...boxes.map(b => b.left))) - 4);
+      const y = Math.max(0, Math.floor(Math.min(...boxes.map(b => b.top))) + scrollY - 4);
+      return {
+        x, y,
+        width: Math.ceil(Math.max(...boxes.map(b => b.right))) + 4 - x,
+        height: Math.ceil(Math.max(...boxes.map(b => b.bottom))) + scrollY + 4 - y,
+        scale: 1
+      };
+    })()`):undefined;
+    const r=await call("Page.captureScreenshot",{format:"png",captureBeyondViewport:Boolean(clip),clip});
+    fs.mkdirSync(screenshots,{recursive:true});
+    fs.writeFileSync(path.join(screenshots,name+".png"),Buffer.from(r.data,"base64"));
+  }
   try{
-    const target=(await call("Target.createTarget",{url:"about:blank"})).targetId;
-    session=(await call("Target.attachToTarget",{targetId:target,flatten:true})).sessionId;
-    const resize=async(width,height)=>call("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
-    await resize(1440,1080);await call("Page.navigate",{url:new URL("index.html",url).href});
+    browser=await chromium.launch({
+      headless:true,channel:process.env.CHROME_PATH?undefined:"chrome",executablePath:process.env.CHROME_PATH,
+      args:["--hide-scrollbars"]
+    });
+    const page=await browser.newPage();
+    session=await page.context().newCDPSession(page);
+    const resize=async(width,height)=>call("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:2,mobile:false});
+    const dashboardUrl=new URL("index.html",url).href;
+    await call("Page.enable");
+    await call("Page.addScriptToEvaluateOnNewDocument",{
+      source:"("+mockModelRequests.toString()+")()"
+    });
+    await resize(1040,1000);await call("Page.navigate",{url:dashboardUrl});
     let ready=false;for(let i=0;i<150&&!ready;i++){ready=await expr('!!document.querySelector(".kpi b")');if(!ready)await wait(100)}
     assert.ok(ready,"snapshot loaded");
     const kpi=()=>expr('Number(document.querySelector(".kpi b").textContent.replaceAll(",",""))');
@@ -39,7 +93,9 @@ async function main(){
     const actualKpis=await expr('Array.from(document.querySelectorAll(".kpi b"),b=>b.textContent)');
     const pretty=x=>x.toLocaleString("zh-CN",{maximumFractionDigits:2});
     assert.deepEqual(actualKpis,[records.length,records.filter(r=>r.closed).length,percentile(.5),percentile(.9)].map(pretty));
-    await shot("overview");
+    assert.equal(await expr('document.querySelector(\'#borough option[value="STATEN ISLAND"]\').textContent'),"斯塔滕岛");
+    assert.equal(await expr('document.querySelector(\'#view [data-value="STATEN ISLAND"] span\').textContent'),"斯塔滕岛");
+    await shot("overview",[".intro","#view .panel:nth-child(1)","#view .panel:nth-child(2)"]);
     const f=records[Math.floor(records.length/2)],str=JSON.stringify;
     await expr('for(const [k,v] of Object.entries('+str({borough:f.borough,type:f.type,start:f.date,end:f.date})+'))document.getElementById(k).value=v;document.getElementById("filters").dispatchEvent(new Event("change"))');
     assert.equal(await kpi(),records.filter(r=>r.date===f.date&&r.borough===f.borough&&r.type===f.type).length);
@@ -59,12 +115,16 @@ async function main(){
     for(const r of noise)groups.set(r.borough,(groups.get(r.borough)||0)+1);
     const groupsObserved=await expr('Array.from(document.querySelectorAll("#view .barrow b"),e=>Number(e.textContent.replaceAll(",","")))');
     assert.deepEqual(groupsObserved,[...groups.values()].sort((a,b)=>b-a));
-    await shot("query");
+    assert.match(await expr('document.querySelector("#view").innerText'),/斯塔滕岛/);
+    await shot("query",["#view .panel"]);
+    await ask("斯塔滕岛噪声各区诉求量");
+    assert.match(await expr('document.querySelector(".result").textContent'),/斯塔滕岛.*命中 403 件/);
     await ask("噪声月度趋势");
     assert.equal(await expr('document.querySelectorAll("#view [data-month]").length'),0);
     assert.match(await expr('document.getElementById("view").textContent'),/无法据此比较跨月变化/);
     assert.match(await expr('document.querySelector(".result").textContent'),new RegExp(records.filter(r=>/noise/i.test(r.type)).length.toLocaleString("zh-CN")));
     await ask("推断所有故障原因");assert.match(await expr('document.getElementById("view").textContent'),/未识别/);
+    assert.equal(await expr("window.modelTest.requests.length"),0,"unconfigured model stays offline");
     await ask("上个月有哪些异常");assert.match(await expr('document.querySelector(".result").textContent'),/命中 0 件/);
     const pairs=new Set(records.map(r=>r.borough+"|"+r.type));
     const absent=[...new Set(records.map(r=>r.borough))].flatMap(b=>[...new Set(records.map(r=>r.type))].map(t=>[b,t])).find(([b,t])=>!pairs.has(b+"|"+t));
@@ -78,7 +138,7 @@ async function main(){
     await expr('document.querySelector(\'[data-tab="4"]\').click()');const peak=JSON.parse(fs.readFileSync("data/supplemental/peak_check.json","utf8"));
     const proof=await expr('document.querySelector(".crosscheck").textContent');
     assert.ok(proof.includes(peak.snapshot_score.toFixed(3))&&proof.includes(peak.official_score.toFixed(3))&&proof.includes("未达到"));
-    await shot("diagnosis");
+    await shot("diagnosis",["#view .panel"]);
     await expr('document.getElementById("pickAlert").value=1;document.getElementById("pickAlert").dispatchEvent(new Event("change",{bubbles:true}))');
     assert.equal(await expr('!!document.querySelector(".crosscheck")'),false);assert.ok(await expr('!!document.getElementById("unverified")'));
     await expr('document.getElementById("borough").value="BRONX";document.getElementById("filters").dispatchEvent(new Event("change"));const pick=document.getElementById("pickAlert");pick.selectedIndex=Array.from(pick.options).findIndex(o=>o.textContent.includes("2025-08-24 19时"));pick.dispatchEvent(new Event("change",{bubbles:true}))');
@@ -100,8 +160,71 @@ async function main(){
     await resize(390,844);
     for(let i=0;i<=6;i++){await expr('document.querySelector(\'[data-tab="'+i+'"]\').click()');assert.equal(await overflow(),false,"mobile "+i)}
     await expr('document.querySelector(\'[data-tab="0"]\').click()');await shot("mobile");
-    console.log(JSON.stringify({pass:true,records:records.length,annualSum,actualKpis,noiseGroups:Object.fromEntries(groups),combination:{date:f.date,borough:f.borough,type:f.type},screens:["overview","diagnosis","query","mobile","annual"],checked:["full count","intersection","invalid dates","reset","chart drill","six desktop tabs","query evidence","read-only answers","single-month warning","unknown question rejection","previous month outside coverage","valid empty pair","methods","seven mobile tabs","annual total","monthly totals and per-day means","scope isolation and return","official anomaly-score recalculation","no cross-hour or cross-borough evidence reuse"]},null,2));
-  }finally{clearTimeout(guard);proc.kill();server.kill();await once(proc,"exit").catch(()=>{});try{if(path.dirname(path.resolve(tmp))!==path.resolve(os.tmpdir())||!path.basename(tmp).startsWith("nyc311-ui-"))throw Error("Unexpected temporary profile");fs.rmSync(tmp,{recursive:true,force:true,maxRetries:5,retryDelay:150})}catch{}}
+
+    await expr('sessionStorage.setItem("modelTestEnabled","yes")');
+    await resize(1440,1080);
+    await call("Page.navigate",{url:dashboardUrl});
+    await waitFor(()=>expr('!!document.querySelector(".kpi b")'),"model-configured dashboard loaded");
+    await expr('document.querySelector(\'[data-tab="5"]\').click()');
+    const exact=records.filter(r=>r.type==="Noise - Residential"),exactGroups=new Map();
+    for(const record of exact)exactGroups.set(record.borough,(exactGroups.get(record.borough)||0)+1);
+    const resultText=()=>expr('document.querySelector("#view .result")?.textContent||""');
+    const exactCount=new RegExp("命中 "+pretty(exact.length)+" 件");
+
+    await ask("Noise - Residential噪声各区诉求量");
+    assert.match(await resultText(),exactCount);
+    assert.equal(await expr("window.modelTest.requests.length"),0,"recognized template stays local");
+
+    for(const conflict of ["Illegal Parking噪声各区诉求量","2025年上个月各区诉求量"]){
+      await ask(conflict);
+      assert.match(await expr('document.getElementById("queryResult").textContent'),/条件冲突/);
+      assert.equal(await expr("window.modelTest.requests.length"),0,"known conflict stays offline");
+    }
+
+    const naturalQuestion="住宅区的噪音投诉分别有多少？";
+    await ask(naturalQuestion);
+    await waitFor(async()=>/大模型解析 · 本地计算/.test(await resultText()),"model-derived response rendered");
+    assert.match(await resultText(),exactCount);
+    assert.match(await resultText(),/Noise - Residential/);
+    assert.deepEqual(
+      await expr('Array.from(document.querySelectorAll("#view .barrow b"),e=>Number(e.textContent.replaceAll(",","")))'),
+      [...exactGroups.values()].sort((a,b)=>b-a)
+    );
+    const coverage=[...new Set(records.map(r=>r.date))].sort();
+    assert.deepEqual(await expr("window.modelTest.requests"),[{
+      question:naturalQuestion,base:{start:coverage[0],end:coverage.at(-1),borough:"",type:""}
+    }]);
+
+    await ask("按街区排查路面状况");
+    await waitFor(
+      ()=>expr('/暂不可用/.test(document.getElementById("queryResult")?.textContent)'),
+      "model failure is visible"
+    );
+    assert.equal(await expr('document.querySelectorAll("#view .barrow").length'),0,"failed plan did not draw a chart");
+    await ask("居民住处的噪音在各区各有几单");
+    await waitFor(()=>expr("typeof window.modelTest.finishLateResponse==='function'"),"older model request is pending");
+    await ask("各区诉求量");
+    const currentResult=await resultText();
+    assert.match(currentResult,new RegExp("命中 "+pretty(records.length)+" 件"));
+    await expr("window.modelTest.finishLateResponse()");
+    await expr("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))");
+    assert.equal(await resultText(),currentResult,"late model response did not overwrite newer answer");
+    console.log(JSON.stringify({
+      pass:true,records:records.length,annualSum,actualKpis,noiseGroups:Object.fromEntries(groups),
+      combination:{date:f.date,borough:f.borough,type:f.type},
+      screens:["overview","diagnosis","query","mobile","annual"],
+      checked:[
+        "full count","intersection","invalid dates","reset","chart drill","six desktop tabs",
+        "query evidence","consistent Staten Island label in selector, chart and rule query",
+        "read-only answers","single-month warning","unknown question rejection",
+        "previous month outside coverage","valid empty pair","methods","seven mobile tabs",
+        "annual total","monthly totals and per-day means","scope isolation and return",
+        "official anomaly-score recalculation","no cross-hour or cross-borough evidence reuse",
+        "model-disabled offline mode","rule-first routing","explicit conflicts prevent model requests",
+        "model-derived exact category count and chart","provider failure","stale model response discarded"
+      ]
+    },null,2));
+  }finally{server.kill();if(browser)await browser.close();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
 

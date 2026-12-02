@@ -25,4 +25,11 @@ test("parse exact templates, year, previous calendar month, noisy unsupported te
   assert.equal(M.parse("不存在的地区各区诉求量",ref,[]),null);
   assert.equal(M.parse("Noise - Residential在不同月份有什么变化",ref,["Noise - Residential"]).f.type,"Noise - Residential");
 });
+test("recognized conflicts can be stopped before optional model interpretation",()=>{
+  const types=["Noise","Noise - Residential","Illegal Parking"];
+  assert.equal(M.queryConflict("2024年上个月各区诉求量",types),true);
+  assert.equal(M.queryConflict("Illegal Parking噪声各区诉求量",types),true);
+  assert.equal(M.queryConflict("Noise - Residential噪声各区诉求量",types),false);
+  assert.equal(M.queryConflict("住宅噪声投诉在各区是怎么分布的？",types),false);
+});
 

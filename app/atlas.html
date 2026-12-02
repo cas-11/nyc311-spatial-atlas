@@ -28,7 +28,7 @@
       <div id="atlasMetrics" aria-label="当前数据覆盖"></div>
     </section>
 
-    <section class="filters" aria-label="筛选条件">
+    <section id="atlasFilters" class="filters" aria-label="筛选条件">
       <input type="checkbox" id="revealFilters" class="visually-hidden">
       <label for="revealFilters" class="filter-toggle">筛选日期、行政区与类别 <span aria-hidden="true">⌄</span></label>
       <div class="filter-fields">
@@ -50,7 +50,7 @@
               <button id="atlas2d" type="button" aria-pressed="false">2D 俯视</button>
             </div>
           </header>
-        <section class="timeline-card" aria-labelledby="time-title">
+        <section id="atlasDates" class="timeline-card" aria-labelledby="time-title">
           <div class="section-head"><h2 id="time-title">观测日期</h2><button id="atlasPlay" type="button" aria-pressed="false">逐日播放</button></div>
           <div id="atlasTimeline" role="group" aria-label="选择观测日期"></div>
         </section>
@@ -70,7 +70,7 @@
         </section>
 
 
-        <section class="query-card" aria-labelledby="question-title">
+        <section id="atlasQuery" class="query-card" aria-labelledby="question-title">
           <div class="section-head"><h2 id="question-title">空间追问</h2><span class="section-note">本地规则查询</span></div>
           <form id="atlasAsk">
             <label for="atlasQuestion" class="visually-hidden">输入空间分析问题</label>
@@ -81,16 +81,25 @@
           <div id="atlasAnswer" aria-live="polite"></div>
         </section>
       </div>
-      <aside class="evidence-column" aria-label="与地图联动的统计证据">
-        <section class="ranking" aria-labelledby="rank-title">
+      <aside class="evidence-column" aria-label="与地图联动的证据">
+        <section id="atlasRanking" class="ranking" aria-labelledby="rank-title">
           <div class="section-head"><h2 id="rank-title">网格排行</h2><span class="section-note">登记件数</span></div>
           <p id="atlasStatus" role="status" aria-live="polite">正在加载本地数据…</p>
           <div id="atlasRank"></div>
           <label class="grid-picker" for="atlasTable">网格索引<select id="atlasTable"><option value="">选择网格</option></select></label>
         </section>
-        <section class="detail-card" aria-labelledby="detail-title">
+        <section id="atlasSlice" class="detail-card" aria-labelledby="detail-title">
           <div class="section-head"><h2 id="detail-title">切片证据</h2></div>
           <div id="atlasDetail"></div>
+        </section>
+        <section id="atlasBuildingPanel" class="ranking" aria-labelledby="building-title" hidden>
+          <div class="section-head"><h2 id="building-title">建筑参照属性</h2><span class="section-note">官方建筑轮廓</span></div>
+          <p id="atlasBuildingScope" class="building-note"></p>
+          <h3>屋顶离地高度分布</h3>
+          <p class="building-note">按高度区间计数，单位为栋。</p>
+          <div id="atlasBuildingHeights" class="mini-bars"></div>
+          <label class="grid-picker" for="atlasBuildingPicker">选择建筑（DOITT 编号）<select id="atlasBuildingPicker"></select></label>
+          <div id="atlasBuildingDetail" class="evidence" role="status"></div>
         </section>
       </aside>
     </div>

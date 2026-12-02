@@ -60,10 +60,15 @@ def main():
     for ext in ("png","pdf"):
         fig.savefig(ROOT/"figures"/f"annual.{ext}",dpi=230,bbox_inches="tight")
     plt.close(fig)
-    top=alerts[0]
+    top_score = alerts[0]
+    top_delta = max(alerts, key=lambda alert: abs(alert["delta"]))
     report=["# 官方全年逐日计数与季节基准","",f"全年总计 {result['n']:,} 件。最高日 {result['max_day']}（{max(days.values()):,} 件），最低日 {result['min_day']}（{min(days.values()):,} 件）。",
             f"每个目标日仅用此前八个相同星期几；首56日留作历史。{len(alerts)} 日可评价，阈值敏感性为 {result['sensitivity']}。分母取 1、1.4826 × MAD 和基线平方根三者最大值。",
-            f"绝对偏离最大日 {top['day']}。实际 {top['count']:,} 件，基线 {top['baseline']:,} 件，MAD {top['mad']:,}，标准化偏离 {top['score']:+.2f}。八个参考值从近至远为 {top['prior']}。","",
+            (f"按标准化偏离分数的绝对值排序，{top_score['day']} 居首。实际 {top_score['count']:,} 件，"
+             f"基线 {top_score['baseline']:,} 件，件数差 {top_score['delta']:+,.1f} 件，MAD {top_score['mad']:,}，"
+             f"标准化偏离分数 {top_score['score']:+.2f}。八个参考值从近至远为 {top_score['prior']}。"),
+            (f"按与基线的件数差绝对值排序，{top_delta['day']} 居首。实际 {top_delta['count']:,} 件，"
+             f"基线 {top_delta['baseline']:,} 件，件数差 {top_delta['delta']:+,.1f} 件。"),"",
             "读图时上图保留实际件数，下面的上下三角标识达到正负阈值的候选日。节日、气候、登记机制与服务条件都可能造成偏离。日期重合无法识别原因。全年日表缺少类别或分区明细，不能把八月六日的区域结果推广到其他月份。","",
             "|月份|观测天数|全月请求量|日均请求量|","|---|---:|---:|---:|"]
     report += [f"|{m}|{v['days']}|{v['total']:,}|{v['mean']:,.1f}|" for m,v in stats.items()]

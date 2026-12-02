@@ -9,3 +9,7 @@ data/supplemental/key_check.json
 data/supplemental/official_metadata.json
 paper/
 *.aux
+/docs/ai_usage.md
+/*.docx
+/*.pdf
+/*.pptx
